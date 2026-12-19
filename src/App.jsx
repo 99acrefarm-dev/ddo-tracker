@@ -13,7 +13,7 @@ import {
   INITIAL_GEAR_SETS,
 } from './data/appData.js';
 import { calcQuestFavor, migrateBackupPayload } from './utils/favorMath.js';
-import { parseTroveJson } from './utils/troveParser.js';
+import { parseTroveJson, mergeTroveFiles } from './utils/troveParser.js';
 
 const STORAGE_KEY = 'ddo_tracker_v2_state';
 
@@ -75,6 +75,14 @@ export default function App() {
 
   useEffect(() => {
     try {
+      // Slim Trove items before persisting to localStorage so 7 alts don't exceed quota
+      let slimTrove = null;
+      if (troveData) {
+        slimTrove = {
+          ...troveData,
+          items: troveData.items.filter((i) => i.slot || i.source === 'Equipped'),
+        };
+      }
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
@@ -85,7 +93,7 @@ export default function App() {
           questProgress,
           completedLevels,
           gearSets,
-          troveData,
+          troveData: slimTrove,
           roadmapDone,
           pastLives,
           pastLifeHistory,
@@ -212,18 +220,31 @@ export default function App() {
     }
   };
 
-  const handleImportTrove = async (file) => {
+  const handleImportTrove = async (fileList) => {
     try {
-      const text = await file.text();
-      const json = JSON.parse(text);
-      const parsed = parseTroveJson(json);
-      if (parsed.items.length === 0) {
-        showToast('No Trove items found in that JSON file.', 'error');
+      const files = Array.from(fileList || []);
+      if (files.length === 0) return;
+      const parsedList = [];
+      for (const file of files) {
+        const text = await file.text();
+        // Strip UTF-8 BOM if present
+        const json = JSON.parse(text.replace(/^\uFEFF/, ''));
+        const parsed = parseTroveJson(json);
+        if (parsed.items.length > 0 || Object.keys(parsed.equipped).length > 0) {
+          parsedList.push(parsed);
+        }
+      }
+      if (parsedList.length === 0) {
+        showToast('No Trove items found in the selected JSON file(s).', 'error');
         return;
       }
-      setTroveData(parsed);
+      const merged = mergeTroveFiles(parsedList, character.name);
+      setTroveData(merged);
       setRoadmapDone((prev) => ({ ...prev, 'trove-import': true }));
-      showToast(`Loaded ${parsed.items.length} items from Trove (${parsed.sourceType}).`);
+      const ownerCount = merged.owners?.length || 1;
+      showToast(
+        `Loaded ${merged.items.length.toLocaleString()} items across ${files.length} file(s) & ${ownerCount} character/account source(s).`
+      );
     } catch (err) {
       showToast(`Trove import failed: ${err.message}`, 'error');
     }

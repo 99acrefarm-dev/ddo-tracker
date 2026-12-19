@@ -321,16 +321,16 @@ export default function HubView({
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-300 hover:bg-sky-500/20">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-300 hover:bg-sky-500/20" title="Select one or multiple Trove JSON files (Ctrl+A works!)">
                 <Upload className="h-3.5 w-3.5" />
-                {troveData ? 'Reload Trove' : 'Load Trove JSON'}
+                {troveData ? 'Reload Trove' : 'Load Trove JSONs'}
                 <input
                   type="file"
                   accept=".json,application/json"
+                  multiple
                   className="hidden"
                   onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) onImportTrove(f);
+                    if (e.target.files?.length) onImportTrove(e.target.files);
                     e.target.value = '';
                   }}
                 />
