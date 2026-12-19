@@ -1,5 +1,6 @@
 node_modules/
 dist/
+trove-sync/
 .DS_Store
 *.local
 *.log
