@@ -1,116 +1,148 @@
 import { calcQuestFavor, aggregatePatronStats } from './favorMath.js';
 
 /**
- * Dynamically recommends the next best questline/pack, quick single quests,
- * and closest Patron reward based on current level and completed quests.
+ * Dynamically recommends the next best Area/Hub questline, nearby follow-up quests
+ * in the same area (to minimize running around!), other high-favor on-level runs,
+ * and closest Patron rewards.
+ *
+ * Priority rules:
+ *  1. Within ±2 levels of characterLevel
+ *  2. Non-Epic-available (Heroic-only) quests FIRST when in Heroic (< 20)
+ *  3. Grouped by Area/Hub to minimize running around
+ *  4. Partial-progress momentum (finish areas you've started)
  */
 export function getFavorRecommendations(quests, progress, characterLevel) {
-  // 1. Score Adventure Packs near the character's current level
-  const packMap = new Map();
+  const isHeroic = characterLevel < 20;
+
+  const isQuestDone = (q) => {
+    const diff = progress[q.id] || 'none';
+    return diff === 'elite' || (q.soloOnly && diff !== 'none');
+  };
+
+  const questLevel = (q) =>
+    !isHeroic && q.epicLvl !== null
+      ? q.epicLvl
+      : q.heroicLvl ?? q.epicLvl ?? 99;
+
+  // 1. Group by Area / Hub so recommendations minimize running around
+  const hubMap = new Map();
   for (const q of quests) {
     if (q.isRaid) continue;
-    const diff = progress[q.id] || 'none';
-    const isMax = diff === 'elite' || (q.soloOnly && diff !== 'none');
-
-    if (!packMap.has(q.pack)) {
-      packMap.set(q.pack, {
-        pack: q.pack,
-        hub: q.hub,
-        patron: q.patron,
+    const hub = q.hub || q.pack || 'Stormreach';
+    if (!hubMap.has(hub)) {
+      hubMap.set(hub, {
+        hub,
+        packSet: new Set(),
+        patronSet: new Set(),
         total: 0,
         completed: 0,
-        remainingQuests: [],
-        remainingFavor: 0,
-        nearLevelCount: 0,
-        heroicOnlyCount: 0,
-        minLvl: 99,
-        maxLvl: 0,
+        remainingOnLevel: [],
+        remainingAll: [],
+        heroicOnlyOnLevel: 0,
+        remainingFavorOnLevel: 0,
+        remainingFavorAll: 0,
       });
     }
-    const p = packMap.get(q.pack);
-    p.total += 1;
-    if (q.heroicLvl !== null) {
-      p.minLvl = Math.min(p.minLvl, q.heroicLvl);
-      p.maxLvl = Math.max(p.maxLvl, q.heroicLvl);
-    }
-    if (isMax) {
-      p.completed += 1;
+    const h = hubMap.get(hub);
+    h.total += 1;
+    h.packSet.add(q.pack);
+    h.patronSet.add(q.patron);
+
+    if (isQuestDone(q)) {
+      h.completed += 1;
       continue;
     }
 
-    const rem = q.maxFavor - calcQuestFavor(q, diff);
-    p.remainingQuests.push(q);
-    p.remainingFavor += rem;
+    const rem = q.maxFavor - calcQuestFavor(q, progress[q.id]);
+    const lvl = questLevel(q);
+    const onLevel = lvl >= characterLevel - 2 && lvl <= characterLevel + 2;
+    const heroicOnly = q.epicLvl === null && q.heroicLvl !== null;
 
-    // Determine effective level relative to character
-    const targetLvl =
-      characterLevel >= 20 && q.epicLvl !== null
-        ? q.epicLvl
-        : q.heroicLvl ?? q.epicLvl ?? 99;
+    h.remainingAll.push(q);
+    h.remainingFavorAll += rem;
 
-    if (Math.abs(targetLvl - characterLevel) <= 2) {
-      p.nearLevelCount += 1;
-    }
-    if (q.epicLvl === null && q.heroicLvl !== null) {
-      p.heroicOnlyCount += 1;
+    if (onLevel) {
+      h.remainingOnLevel.push({ ...q, remainingFavor: rem, heroicOnly, targetLvl: lvl });
+      h.remainingFavorOnLevel += rem;
+      if (heroicOnly) h.heroicOnlyOnLevel += 1;
     }
   }
 
-  const scoredPacks = [];
-  for (const p of packMap.values()) {
-    if (p.remainingQuests.length === 0) continue;
-    if (p.pack === 'Free-to-Play') continue; // group F2P separately under quick quests
+  const scoredHubs = [];
+  for (const h of hubMap.values()) {
+    if (h.remainingOnLevel.length === 0) continue;
 
-    // Favor packs with quests near level, partial momentum, heroic-only preference in Heroic
-    let score = p.nearLevelCount * 35;
-    if (p.completed > 0) score += 25; // finish what you started!
-    if (characterLevel < 20) {
-      score += (p.heroicOnlyCount / Math.max(1, p.remainingQuests.length)) * 30;
+    // Sort quests inside the hub: Heroic-only first (if < 20), then closest level, then highest favor
+    h.remainingOnLevel.sort((a, b) => {
+      if (isHeroic && a.heroicOnly !== b.heroicOnly) {
+        return a.heroicOnly ? -1 : 1;
+      }
+      const distA = Math.abs(a.targetLvl - characterLevel);
+      const distB = Math.abs(b.targetLvl - characterLevel);
+      if (distA !== distB) return distA - distB;
+      return b.remainingFavor - a.remainingFavor;
+    });
+
+    const heroicOnlyRatio = h.heroicOnlyOnLevel / h.remainingOnLevel.length;
+    let score = h.remainingOnLevel.length * 22;
+    if (isHeroic) {
+      score += h.heroicOnlyOnLevel * 45 + heroicOnlyRatio * 40;
     }
-    score += Math.min(40, p.remainingFavor * 0.25);
+    if (h.completed > 0) score += 30; // momentum: finish areas you already started!
+    score += Math.min(50, h.remainingFavorOnLevel * 0.45);
 
-    // Light penalty if pack is way above/below character level
-    if (p.nearLevelCount === 0) score -= 50;
-
-    let reason = '';
-    if (p.completed > 0 && p.nearLevelCount > 0) {
-      reason = `In progress (${p.completed}/${p.total} done) • On-level favor`;
-    } else if (p.heroicOnlyCount > 0 && characterLevel < 20) {
-      reason = 'Heroic-only pack near your level (no Epic double-run)';
-    } else if (p.nearLevelCount > 0) {
-      reason = `${p.nearLevelCount} quests within ±2 levels`;
-    } else {
-      reason = `${p.remainingFavor} favor remaining`;
+    const primaryPack = h.remainingOnLevel[0].pack;
+    const reasonParts = [];
+    if (isHeroic && h.heroicOnlyOnLevel > 0) {
+      reasonParts.push(`${h.heroicOnlyOnLevel} Heroic-only (no Epic dupe)`);
+    }
+    reasonParts.push(`${h.remainingOnLevel.length} quests within ±2 lvls`);
+    if (h.completed > 0) {
+      reasonParts.push(`${h.completed}/${h.total} already done`);
     }
 
-    scoredPacks.push({ ...p, score, reason });
+    scoredHubs.push({
+      hub: h.hub,
+      pack: primaryPack,
+      packs: [...h.packSet],
+      patron: h.remainingOnLevel[0].patron,
+      total: h.total,
+      completed: h.completed,
+      remainingQuests: h.remainingOnLevel,
+      remainingFavor: h.remainingFavorOnLevel,
+      heroicOnlyOnLevel: h.heroicOnlyOnLevel,
+      score,
+      reason: reasonParts.join(' • '),
+    });
   }
 
-  scoredPacks.sort((a, b) => b.score - a.score);
+  scoredHubs.sort((a, b) => b.score - a.score);
+  const topHub = scoredHubs[0] || null;
+  const topQuest = topHub?.remainingQuests?.[0] || null;
 
-  // 2. Top quick single quests near current level
-  const quickQuests = quests
+  // 2. Nearby quests in the SAME area/hub (follow-ups so you don't run across town!)
+  const nearbyQuests = topHub
+    ? topHub.remainingQuests.slice(1, 5)
+    : [];
+
+  // 3. Other high-favor on-level runs in OTHER areas (quick alternatives)
+  const otherOnLevel = quests
     .filter((q) => {
-      if (q.isRaid) return false;
-      const diff = progress[q.id] || 'none';
-      if (diff === 'elite' || (q.soloOnly && diff !== 'none')) return false;
-      const lvl =
-        characterLevel >= 20 && q.epicLvl !== null
-          ? q.epicLvl
-          : q.heroicLvl ?? q.epicLvl ?? 99;
-      return lvl >= characterLevel - 2 && lvl <= characterLevel + 1;
+      if (q.isRaid || isQuestDone(q)) return false;
+      if (topHub && q.hub === topHub.hub) return false;
+      const lvl = questLevel(q);
+      return lvl >= characterLevel - 2 && lvl <= characterLevel + 2;
     })
     .map((q) => {
       const rem = q.maxFavor - calcQuestFavor(q, progress[q.id]);
-      const fpm = q.durationMin ? rem / q.durationMin : rem / 10;
-      const isHeroicOnly = q.epicLvl === null && q.heroicLvl !== null;
-      const score = rem * 2 + fpm * 6 + (isHeroicOnly && characterLevel < 20 ? 12 : 0);
-      return { ...q, remainingFavor: rem, score };
+      const heroicOnly = q.epicLvl === null && q.heroicLvl !== null;
+      const score = rem * 2.2 + (isHeroic && heroicOnly ? 25 : 0);
+      return { ...q, remainingFavor: rem, heroicOnly, score };
     })
     .sort((a, b) => b.score - a.score)
     .slice(0, 4);
 
-  // 3. Closest Patron Milestone reward
+  // 4. Closest Patron Rewards
   const patronStats = aggregatePatronStats(quests, progress);
   const closePatrons = patronStats
     .filter((p) => p.nextTier && p.earned > 0)
@@ -122,9 +154,10 @@ export function getFavorRecommendations(quests, progress, characterLevel) {
     .slice(0, 3);
 
   return {
-    topPack: scoredPacks[0] || null,
-    runnerUpPacks: scoredPacks.slice(1, 3),
-    quickQuests,
+    topPack: topHub,
+    topQuest,
+    nearbyQuests,
+    quickQuests: otherOnLevel,
     closePatrons,
   };
 }
