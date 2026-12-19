@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { DARK_GIFTS, PRESET_BUILDS, SAMPLE_DDOBUILDER_EXPORT } from '../data/appData.js';
 import { parseDDOBuildText } from '../utils/ddoBuilderParser.js';
+import MiniBuilderPanel from './MiniBuilderPanel.jsx';
 
 export default function BuildView({
   character,
@@ -395,6 +396,8 @@ export default function BuildView({
           </div>
         </section>
       </div>
+      {/* Mini-Builder Knowledge Base (Deities, Feats, Enhancement Trees, Epic Destinies, Spells) */}
+      <MiniBuilderPanel build={build} onUpdateBuild={onUpdateBuild} />
     </div>
   );
 }
@@ -469,6 +472,8 @@ function BuildField({ label, value, editing, onChange, multiline }) {
           {display}
         </div>
       )}
+      {/* Mini-Builder Knowledge Base (Deities, Feats, Enhancement Trees, Epic Destinies, Spells) */}
+      <MiniBuilderPanel build={build} onUpdateBuild={onUpdateBuild} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Shield, Plus, CheckCircle2, Archive, Crosshair, Upload, Search, RefreshCw, FolderSync } from 'lucide-react';
 import { supportsDirectoryPicker } from '../utils/troveFolderSync.js';
+import NamedGearFinder from './NamedGearFinder.jsx';
 import { EQUIPMENT_SLOTS } from '../data/appData.js';
 
 const STATUS_CYCLE = ['farm', 'cache', 'equipped'];
@@ -82,11 +83,10 @@ export default function GearView({
             <button
               key={set.id}
               onClick={() => setSelectedId(set.id)}
-              className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                isSelected
+              className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${isSelected
                   ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
                   : 'border-slate-800 bg-slate-950/70 text-slate-400 hover:border-slate-600 hover:text-slate-200'
-              }`}
+                }`}
             >
               {set.mlLabel || set.name}
             </button>
@@ -105,11 +105,10 @@ export default function GearView({
               <button
                 onClick={() => onSyncTroveFolder(false)}
                 disabled={troveSyncing}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
-                  troveFolderConnected
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${troveFolderConnected
                     ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
                     : 'border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20'
-                }`}
+                  }`}
               >
                 {troveFolderConnected ? (
                   <RefreshCw className={`h-3.5 w-3.5 ${troveSyncing ? 'animate-spin' : ''}`} />
@@ -119,8 +118,8 @@ export default function GearView({
                 {troveSyncing
                   ? 'Syncing...'
                   : troveFolderConnected
-                  ? `Sync Trove${troveData ? ` (${troveData.items.length})` : ''}`
-                  : 'Connect Trove Folder'}
+                    ? `Sync Trove${troveData ? ` (${troveData.items.length})` : ''}`
+                    : 'Connect Trove Folder'}
               </button>
               {troveFolderConnected && (
                 <button
@@ -224,13 +223,12 @@ export default function GearView({
                   />
                   <button
                     onClick={() => cycleStatus(slotKey)}
-                    className={`w-28 shrink-0 inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
-                      status === 'equipped'
+                    className={`w-28 shrink-0 inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${status === 'equipped'
                         ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
                         : status === 'cache'
-                        ? 'border-sky-500/50 bg-sky-500/15 text-sky-300'
-                        : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
-                    }`}
+                          ? 'border-sky-500/50 bg-sky-500/15 text-sky-300'
+                          : 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                      }`}
                   >
                     {status === 'equipped' && <CheckCircle2 className="h-3.5 w-3.5" />}
                     {status === 'cache' && <Archive className="h-3.5 w-3.5" />}
@@ -308,6 +306,8 @@ export default function GearView({
           </div>
         </section>
       )}
+      {/* Named Gear & Set Bonus Farm List (8,220 items from ddo-gear-planner) */}
+      <NamedGearFinder characterLevel={characterLevel} troveData={troveData} />
     </div>
   );
 }

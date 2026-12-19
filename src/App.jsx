@@ -447,11 +447,10 @@ export default function App() {
 
       {toast && (
         <div
-          className={`fixed bottom-5 right-5 z-50 rounded-xl border px-4 py-2.5 text-xs font-semibold shadow-2xl ${
-            toast.tone === 'error'
-              ? 'border-rose-500/50 bg-rose-950/95 text-rose-200'
-              : 'border-emerald-500/50 bg-emerald-950/95 text-emerald-200'
-          }`}
+          className={`fixed bottom-5 right-5 z-50 rounded-xl border px-4 py-2.5 text-xs font-semibold shadow-2xl ${toast.tone === 'error'
+            ? 'border-rose-500/50 bg-rose-950/95 text-rose-200'
+            : 'border-emerald-500/50 bg-emerald-950/95 text-emerald-200'
+            }`}
         >
           {toast.msg}
         </div>

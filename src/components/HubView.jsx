@@ -19,6 +19,7 @@ import { EQUIPMENT_SLOTS } from '../data/appData.js';
 import { getFavorRecommendations } from '../utils/recommendations.js';
 import { getGearUpgradeSuggestions, detectBuildProfile } from '../utils/troveParser.js';
 import { supportsDirectoryPicker } from '../utils/troveFolderSync.js';
+import LiveLfmWidget from './LiveLfmWidget.jsx';
 
 const DEFAULT_ROADMAP = [
   {
@@ -335,6 +336,15 @@ export default function HubView({
           </div>
         </section>
       </div>
+
+      {/* Row 1.5: Live Cormyr LFMs */}
+      <LiveLfmWidget
+        server={troveData?.server || 'Cormyr'}
+        characterLevel={character.level}
+        quests={quests}
+        progress={progress}
+        onJumpToFavorPack={onJumpToFavorPack}
+      />
 
       {/* Row 2: Current Gear Loadout with `!` Upgrade Overlays + Live DDO Roadmap */}
       <div className="grid gap-4 lg:grid-cols-12">

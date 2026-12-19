@@ -250,7 +250,7 @@ export function mergeTroveFiles(parsedList, activeCharName = '') {
  * Infer combat archetype & constraints from active build + character.
  */
 export function detectBuildProfile(build = {}, character = {}) {
-  const hay = `${build.name || ''} ${build.playstyle || ''} ${build.enhancements || ''} ${build.notes || ''} ${character.classSplit || ''}`.toLowerCase();
+  const hay = `${build.name || ''} ${build.playstyle || ''} ${build.enhancements || ''} ${build.notes || ''} ${build.deity || ''} ${build.favoredWeapon || ''} ${character.classSplit || ''}`.toLowerCase();
   const race = String(character.race || build.race || '').toLowerCase();
   const isWarforged = race.includes('warforged') || race.includes('bladeforged');
 
