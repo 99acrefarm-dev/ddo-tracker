@@ -1,10 +1,20 @@
 import React, { useState } from 'react';
-import { Shield, Plus, CheckCircle2, Archive, Crosshair, Upload, Search } from 'lucide-react';
+import { Shield, Plus, CheckCircle2, Archive, Crosshair, Upload, Search, RefreshCw, FolderSync } from 'lucide-react';
+import { supportsDirectoryPicker } from '../utils/troveFolderSync.js';
 import { EQUIPMENT_SLOTS } from '../data/appData.js';
 
 const STATUS_CYCLE = ['farm', 'cache', 'equipped'];
 
-export default function GearView({ gearSets, onUpdateGearSets, characterLevel, troveData, onImportTrove }) {
+export default function GearView({
+  gearSets,
+  onUpdateGearSets,
+  characterLevel,
+  troveData,
+  troveFolderConnected,
+  troveSyncing,
+  onSyncTroveFolder,
+  onImportTrove,
+}) {
   const [selectedId, setSelectedId] = useState(gearSets[0]?.id);
   const [showAddTier, setShowAddTier] = useState(false);
   const [newTierLabel, setNewTierLabel] = useState('');
@@ -89,20 +99,56 @@ export default function GearView({ gearSets, onUpdateGearSets, characterLevel, t
           <Plus className="h-3.5 w-3.5" />
           Add Tier
         </button>
-        <label className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/20" title="Select multiple Trove JSON files at once (all alts + banks + account.json)">
-          <Upload className="h-3.5 w-3.5" />
-          {troveData ? `Reload Trove (${troveData.items.length})` : 'Import Trove JSONs'}
-          <input
-            type="file"
-            accept=".json,application/json"
-            multiple
-            className="hidden"
-            onChange={(e) => {
-              if (e.target.files?.length && onImportTrove) onImportTrove(e.target.files);
-              e.target.value = '';
-            }}
-          />
-        </label>
+        <div className="ml-auto flex items-center gap-2">
+          {supportsDirectoryPicker() ? (
+            <>
+              <button
+                onClick={() => onSyncTroveFolder(false)}
+                disabled={troveSyncing}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
+                  troveFolderConnected
+                    ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                    : 'border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20'
+                }`}
+              >
+                {troveFolderConnected ? (
+                  <RefreshCw className={`h-3.5 w-3.5 ${troveSyncing ? 'animate-spin' : ''}`} />
+                ) : (
+                  <FolderSync className="h-3.5 w-3.5" />
+                )}
+                {troveSyncing
+                  ? 'Syncing...'
+                  : troveFolderConnected
+                  ? `Sync Trove${troveData ? ` (${troveData.items.length})` : ''}`
+                  : 'Connect Trove Folder'}
+              </button>
+              {troveFolderConnected && (
+                <button
+                  onClick={() => onSyncTroveFolder(true)}
+                  className="rounded-lg border border-slate-700 px-2 py-1.5 text-[11px] text-slate-400 hover:text-slate-200"
+                  title="Pick a different Trove folder"
+                >
+                  Change
+                </button>
+              )}
+            </>
+          ) : (
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-semibold text-sky-300 hover:bg-sky-500/20" title="Select multiple Trove JSON files at once (all alts + banks + account.json)">
+              <Upload className="h-3.5 w-3.5" />
+              {troveData ? `Reload Trove (${troveData.items.length})` : 'Import Trove JSONs'}
+              <input
+                type="file"
+                accept=".json,application/json"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files?.length && onImportTrove) onImportTrove(e.target.files);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          )}
+        </div>
       </div>
 
       {showAddTier && (

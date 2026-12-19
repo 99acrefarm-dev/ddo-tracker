@@ -14,6 +14,12 @@ import {
 } from './data/appData.js';
 import { calcQuestFavor, migrateBackupPayload } from './utils/favorMath.js';
 import { parseTroveJson, mergeTroveFiles } from './utils/troveParser.js';
+import {
+  supportsDirectoryPicker,
+  loadTroveDirHandle,
+  pickAndSaveTroveFolder,
+  syncSavedTroveFolder,
+} from './utils/troveFolderSync.js';
 
 const STORAGE_KEY = 'ddo_tracker_v2_state';
 
@@ -59,7 +65,16 @@ export default function App() {
   const [completedLevels, setCompletedLevels] = useState(saved?.completedLevels || {});
   const [gearSets, setGearSets] = useState(saved?.gearSets || INITIAL_GEAR_SETS);
   const [troveData, setTroveData] = useState(saved?.troveData || null);
+  const [troveDirHandle, setTroveDirHandle] = useState(null);
+  const [troveSyncing, setTroveSyncing] = useState(false);
   const [roadmapDone, setRoadmapDone] = useState(saved?.roadmapDone || {});
+
+  useEffect(() => {
+    if (!supportsDirectoryPicker()) return;
+    loadTroveDirHandle().then((h) => {
+      if (h) setTroveDirHandle(h);
+    });
+  }, []);
   const [pastLives, setPastLives] = useState(
     saved?.pastLives || { heroic: {}, racial: {}, iconic: {}, epic: 0 }
   );
@@ -226,12 +241,16 @@ export default function App() {
       if (files.length === 0) return;
       const parsedList = [];
       for (const file of files) {
-        const text = await file.text();
-        // Strip UTF-8 BOM if present
-        const json = JSON.parse(text.replace(/^\uFEFF/, ''));
-        const parsed = parseTroveJson(json);
-        if (parsed.items.length > 0 || Object.keys(parsed.equipped).length > 0) {
-          parsedList.push(parsed);
+        try {
+          const text = await file.text();
+          // Strip UTF-8 BOM if present
+          const json = JSON.parse(text.replace(/^\uFEFF/, ''));
+          const parsed = parseTroveJson(json);
+          if (parsed.items.length > 0 || Object.keys(parsed.equipped).length > 0) {
+            parsedList.push(parsed);
+          }
+        } catch {
+          // Skip non-Trove / malformed JSON files
         }
       }
       if (parsedList.length === 0) {
@@ -243,10 +262,35 @@ export default function App() {
       setRoadmapDone((prev) => ({ ...prev, 'trove-import': true }));
       const ownerCount = merged.owners?.length || 1;
       showToast(
-        `Loaded ${merged.items.length.toLocaleString()} items across ${files.length} file(s) & ${ownerCount} character/account source(s).`
+        `Synced ${merged.items.length.toLocaleString()} items across ${parsedList.length} Trove file(s) & ${ownerCount} character/account source(s).`
       );
     } catch (err) {
-      showToast(`Trove import failed: ${err.message}`, 'error');
+      showToast(`Trove sync failed: ${err.message}`, 'error');
+    }
+  };
+
+  const handleSyncTroveFolder = async (forcePick = false) => {
+    if (!supportsDirectoryPicker()) {
+      showToast('Your browser does not support folder sync — use the multi-file picker instead.', 'error');
+      return;
+    }
+    setTroveSyncing(true);
+    try {
+      let files;
+      if (forcePick || !troveDirHandle) {
+        const res = await pickAndSaveTroveFolder();
+        setTroveDirHandle(res.handle);
+        files = res.files;
+      } else {
+        files = await syncSavedTroveFolder(troveDirHandle);
+      }
+      await handleImportTrove(files);
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        showToast(`Folder sync failed: ${err.message}`, 'error');
+      }
+    } finally {
+      setTroveSyncing(false);
     }
   };
 
@@ -322,6 +366,9 @@ export default function App() {
             completedQuests={completedQuests}
             activeGearSet={activeGearSet}
             troveData={troveData}
+            troveFolderConnected={Boolean(troveDirHandle)}
+            troveSyncing={troveSyncing}
+            onSyncTroveFolder={handleSyncTroveFolder}
             onImportTrove={handleImportTrove}
             onJumpToFavorPack={handleJumpToFavorPack}
             onJumpToFavorPatron={handleJumpToFavorPatron}
@@ -382,6 +429,9 @@ export default function App() {
             onUpdateGearSets={setGearSets}
             characterLevel={character.level}
             troveData={troveData}
+            troveFolderConnected={Boolean(troveDirHandle)}
+            troveSyncing={troveSyncing}
+            onSyncTroveFolder={handleSyncTroveFolder}
             onImportTrove={handleImportTrove}
           />
         )}

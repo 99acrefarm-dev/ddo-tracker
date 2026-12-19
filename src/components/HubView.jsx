@@ -12,10 +12,13 @@ import {
   Zap,
   Target,
   Upload,
+  RefreshCw,
+  FolderSync,
 } from 'lucide-react';
 import { EQUIPMENT_SLOTS } from '../data/appData.js';
 import { getFavorRecommendations } from '../utils/recommendations.js';
 import { getGearUpgradeSuggestions } from '../utils/troveParser.js';
+import { supportsDirectoryPicker } from '../utils/troveFolderSync.js';
 
 const DEFAULT_ROADMAP = [
   {
@@ -60,6 +63,9 @@ export default function HubView({
   completedQuests,
   activeGearSet,
   troveData,
+  troveFolderConnected,
+  troveSyncing,
+  onSyncTroveFolder,
   onImportTrove,
   onJumpToFavorPack,
   onJumpToFavorPatron,
@@ -321,20 +327,48 @@ export default function HubView({
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-300 hover:bg-sky-500/20" title="Select one or multiple Trove JSON files (Ctrl+A works!)">
-                <Upload className="h-3.5 w-3.5" />
-                {troveData ? 'Reload Trove' : 'Load Trove JSONs'}
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files?.length) onImportTrove(e.target.files);
-                    e.target.value = '';
-                  }}
-                />
-              </label>
+              {supportsDirectoryPicker() ? (
+                <button
+                  onClick={() => onSyncTroveFolder(false)}
+                  disabled={troveSyncing}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition disabled:opacity-60 ${
+                    troveFolderConnected
+                      ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                      : 'border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20'
+                  }`}
+                  title={
+                    troveFolderConnected
+                      ? 'One-click re-sync all JSON files from your saved Trove folder'
+                      : 'Select your Trove folder once to enable one-click syncing'
+                  }
+                >
+                  {troveFolderConnected ? (
+                    <RefreshCw className={`h-3.5 w-3.5 ${troveSyncing ? 'animate-spin' : ''}`} />
+                  ) : (
+                    <FolderSync className="h-3.5 w-3.5" />
+                  )}
+                  {troveSyncing
+                    ? 'Syncing...'
+                    : troveFolderConnected
+                    ? 'Sync Trove'
+                    : 'Connect Trove Folder'}
+                </button>
+              ) : (
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs font-semibold text-sky-300 hover:bg-sky-500/20">
+                  <Upload className="h-3.5 w-3.5" />
+                  {troveData ? 'Reload Trove' : 'Load Trove JSONs'}
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files?.length) onImportTrove(e.target.files);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              )}
               <button
                 onClick={() => onJumpToTab('gear')}
                 className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:border-emerald-500/40"
