@@ -1,0 +1,390 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import Header from './components/Header.jsx';
+import HubView from './components/HubView.jsx';
+import BuildView from './components/BuildView.jsx';
+import FavorView from './components/FavorView.jsx';
+import LevelingView from './components/LevelingView.jsx';
+import GearView from './components/GearView.jsx';
+import TRResetModal from './components/TRResetModal.jsx';
+import { VERIFIED_QUESTS } from './data/questsData.js';
+import {
+  DDO_CLASSES,
+  INITIAL_BUILD,
+  INITIAL_GEAR_SETS,
+} from './data/appData.js';
+import { calcQuestFavor, migrateBackupPayload } from './utils/favorMath.js';
+import { parseTroveJson } from './utils/troveParser.js';
+
+const STORAGE_KEY = 'ddo_tracker_v2_state';
+
+function defaultCharacter() {
+  return {
+    name: 'Bedwyr',
+    life: 1,
+    level: 9,
+    race: 'Elf',
+    classSplit: '20 Favored Soul',
+  };
+}
+
+function getActiveGearTier(level) {
+  if (level <= 3) return 'ML 1–3';
+  if (level <= 6) return 'ML 5';
+  if (level <= 9) return 'ML 7–8';
+  if (level <= 12) return 'ML 10';
+  if (level <= 14) return 'ML 13';
+  if (level <= 19) return 'ML 15';
+  if (level <= 28) return 'ML 20–21';
+  return 'ML 29–33';
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export default function App() {
+  const saved = useMemo(() => loadState(), []);
+
+  const [activeTab, setActiveTab] = useState(saved?.activeTab || 'hub');
+  const [character, setCharacter] = useState(saved?.character || defaultCharacter());
+  const [build, setBuild] = useState(saved?.build || INITIAL_BUILD);
+  const [favorGoal, setFavorGoal] = useState(saved?.favorGoal || 5000);
+  const [questProgress, setQuestProgress] = useState(saved?.questProgress || {});
+  const [completedLevels, setCompletedLevels] = useState(saved?.completedLevels || {});
+  const [gearSets, setGearSets] = useState(saved?.gearSets || INITIAL_GEAR_SETS);
+  const [troveData, setTroveData] = useState(saved?.troveData || null);
+  const [roadmapDone, setRoadmapDone] = useState(saved?.roadmapDone || {});
+  const [pastLives, setPastLives] = useState(
+    saved?.pastLives || { heroic: {}, racial: {}, iconic: {}, epic: 0 }
+  );
+  const [pastLifeHistory, setPastLifeHistory] = useState(saved?.pastLifeHistory || []);
+  const [focusRequest, setFocusRequest] = useState(null);
+  const [showTRModal, setShowTRModal] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  const showToast = (msg, tone = 'success') => {
+    setToast({ msg, tone });
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          activeTab,
+          character,
+          build,
+          favorGoal,
+          questProgress,
+          completedLevels,
+          gearSets,
+          troveData,
+          roadmapDone,
+          pastLives,
+          pastLifeHistory,
+        })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [activeTab, character, build, favorGoal, questProgress, completedLevels, gearSets, troveData, roadmapDone, pastLives, pastLifeHistory]);
+
+  const { totalFavor, totalMaxFavor, completedQuests } = useMemo(() => {
+    let earned = 0;
+    let max = 0;
+    let done = 0;
+    for (const q of VERIFIED_QUESTS) {
+      max += q.maxFavor;
+      const diff = questProgress[q.id] || 'none';
+      if (diff !== 'none') {
+        done += 1;
+        earned += calcQuestFavor(q, diff);
+      }
+    }
+    return { totalFavor: earned, totalMaxFavor: max, completedQuests: done };
+  }, [questProgress]);
+
+  const heroicUniqueCount = useMemo(
+    () => DDO_CLASSES.filter((c) => (pastLives.heroic?.[c] || 0) > 0).length,
+    [pastLives]
+  );
+
+  const activeGearTier = getActiveGearTier(character.level);
+  const activeGearSet = useMemo(() => {
+    return (
+      gearSets.find((g) => (g.mlLabel || g.label) === activeGearTier) ||
+      gearSets.find((g) => character.level >= (g.minLevel || 0) && character.level <= (g.maxLevel || 99)) ||
+      gearSets[0]
+    );
+  }, [gearSets, activeGearTier, character.level]);
+
+  const handleSetDifficulty = (questId, diff) => {
+    setQuestProgress((prev) => {
+      const next = { ...prev };
+      if (!diff || diff === 'none') delete next[questId];
+      else next[questId] = diff;
+      return next;
+    });
+  };
+
+  const handleBulkSetDifficulty = (questIds, diff) => {
+    setQuestProgress((prev) => {
+      const next = { ...prev };
+      for (const id of questIds) {
+        if (!diff || diff === 'none') delete next[id];
+        else next[id] = diff;
+      }
+      return next;
+    });
+  };
+
+  const handleToggleLevelDone = (lvl) => {
+    setCompletedLevels((prev) => ({ ...prev, [lvl]: !prev[lvl] }));
+  };
+
+  const handleToggleRoadmap = (id) => {
+    setRoadmapDone((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleUpdatePastLife = (category, item, value) => {
+    setPastLives((prev) => ({
+      ...prev,
+      [category]: {
+        ...(prev[category] || {}),
+        [item]: value,
+      },
+    }));
+  };
+
+  const handleExport = () => {
+    const payload = {
+      schemaVersion: 2,
+      exportedAt: new Date().toISOString(),
+      character,
+      build,
+      favorGoal,
+      questProgress,
+      completedLevels,
+      gearSets,
+      pastLives,
+      pastLifeHistory,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(character.name || 'ddo').toLowerCase().replace(/[^a-z0-9]/g, '-')}-life${character.life}-backup.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Backup JSON exported.');
+  };
+
+  const handleImport = async (file) => {
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text);
+      const migrated = migrateBackupPayload(data, VERIFIED_QUESTS);
+
+      if (migrated.character) setCharacter(migrated.character);
+      if (migrated.build) setBuild(migrated.build);
+      if (migrated.gearSets) setGearSets(migrated.gearSets);
+      if (migrated.pastLives) setPastLives(migrated.pastLives);
+      if (migrated.pastLifeHistory) setPastLifeHistory(migrated.pastLifeHistory);
+      if (migrated.completedLevels) setCompletedLevels(migrated.completedLevels);
+      if (migrated.favorGoal) setFavorGoal(migrated.favorGoal);
+      if (Object.keys(migrated.questProgress).length > 0) {
+        setQuestProgress(migrated.questProgress);
+      }
+
+      const extra = migrated.unmatchedLegacy
+        ? ` (${migrated.unmatchedLegacy} legacy bundled rows skipped)`
+        : '';
+      showToast(`Imported ${migrated.importedCount} quests into verified DDO dataset${extra}.`);
+    } catch (err) {
+      showToast(`Import failed: ${err.message}`, 'error');
+    }
+  };
+
+  const handleImportTrove = async (file) => {
+    try {
+      const text = await file.text();
+      const json = JSON.parse(text);
+      const parsed = parseTroveJson(json);
+      if (parsed.items.length === 0) {
+        showToast('No Trove items found in that JSON file.', 'error');
+        return;
+      }
+      setTroveData(parsed);
+      setRoadmapDone((prev) => ({ ...prev, 'trove-import': true }));
+      showToast(`Loaded ${parsed.items.length} items from Trove (${parsed.sourceType}).`);
+    } catch (err) {
+      showToast(`Trove import failed: ${err.message}`, 'error');
+    }
+  };
+
+  const handleJumpToFavorPack = (pack) => {
+    setFocusRequest({ pack });
+    setActiveTab('favor');
+  };
+
+  const handleJumpToFavorPatron = (patron) => {
+    setFocusRequest({ patron });
+    setActiveTab('favor');
+  };
+
+  const handleConfirmTR = (trType, plGrant) => {
+    const entry = {
+      life: character.life,
+      type: trType,
+      grant: plGrant,
+      race: character.race,
+      classSplit: character.classSplit,
+      favor: totalFavor,
+      date: new Date().toLocaleDateString(),
+    };
+    setPastLifeHistory((prev) => [entry, ...prev]);
+
+    if (trType === 'Epic') {
+      setPastLives((prev) => ({ ...prev, epic: (prev.epic || 0) + 1 }));
+      setCharacter((prev) => ({ ...prev, level: 20 }));
+    } else {
+      const cat = trType.toLowerCase();
+      setPastLives((prev) => ({
+        ...prev,
+        [cat]: {
+          ...(prev[cat] || {}),
+          [plGrant]: Math.min(3, ((prev[cat] || {})[plGrant] || 0) + 1),
+        },
+      }));
+      setCharacter((prev) => ({ ...prev, life: prev.life + 1, level: trType === 'Iconic' ? 15 : 1 }));
+      setQuestProgress({});
+      setCompletedLevels({});
+    }
+    showToast(`${trType} TR logged (${plGrant}). Favor reset for new life.`);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100">
+      <Header
+        character={character}
+        onLevelChange={(lvl) => setCharacter((prev) => ({ ...prev, level: lvl }))}
+        totalFavor={totalFavor}
+        favorGoal={favorGoal}
+        totalMaxFavor={totalMaxFavor}
+        completedQuests={completedQuests}
+        totalQuests={VERIFIED_QUESTS.length}
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        onExport={handleExport}
+        onImport={handleImport}
+        onOpenTR={() => setShowTRModal(true)}
+        activeGearTier={activeGearTier}
+        heroicUniqueCount={heroicUniqueCount}
+      />
+
+      <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
+        {activeTab === 'hub' && (
+          <HubView
+            character={character}
+            build={build}
+            quests={VERIFIED_QUESTS}
+            progress={questProgress}
+            totalFavor={totalFavor}
+            favorGoal={favorGoal}
+            completedQuests={completedQuests}
+            activeGearSet={activeGearSet}
+            troveData={troveData}
+            onImportTrove={handleImportTrove}
+            onJumpToFavorPack={handleJumpToFavorPack}
+            onJumpToFavorPatron={handleJumpToFavorPatron}
+            onJumpToTab={setActiveTab}
+            roadmapDone={roadmapDone}
+            onToggleRoadmap={handleToggleRoadmap}
+          />
+        )}
+
+        {activeTab === 'build' && (
+          <BuildView
+            character={character}
+            onUpdateCharacter={setCharacter}
+            build={build}
+            onUpdateBuild={setBuild}
+            onLoadBuild={setBuild}
+            onJumpToTab={setActiveTab}
+            totalFavor={totalFavor}
+            favorGoal={favorGoal}
+            completedQuests={completedQuests}
+            totalQuests={VERIFIED_QUESTS.length}
+            heroicUniqueCount={heroicUniqueCount}
+            activeGearTier={activeGearTier}
+          />
+        )}
+
+        {activeTab === 'leveling' && (
+          <LevelingView
+            build={build}
+            character={character}
+            onLevelChange={(lvl) => setCharacter((prev) => ({ ...prev, level: lvl }))}
+            completedLevels={completedLevels}
+            onToggleLevelDone={handleToggleLevelDone}
+            pastLives={pastLives}
+            onUpdatePastLife={handleUpdatePastLife}
+            pastLifeHistory={pastLifeHistory}
+          />
+        )}
+
+        {activeTab === 'favor' && (
+          <FavorView
+            quests={VERIFIED_QUESTS}
+            progress={questProgress}
+            onSetDifficulty={handleSetDifficulty}
+            onBulkSetDifficulty={handleBulkSetDifficulty}
+            characterLevel={character.level}
+            totalFavor={totalFavor}
+            favorGoal={favorGoal}
+            onSetFavorGoal={setFavorGoal}
+            focusRequest={focusRequest}
+            onClearFocusRequest={() => setFocusRequest(null)}
+          />
+        )}
+
+        {activeTab === 'gear' && (
+          <GearView
+            gearSets={gearSets}
+            onUpdateGearSets={setGearSets}
+            characterLevel={character.level}
+            troveData={troveData}
+            onImportTrove={handleImportTrove}
+          />
+        )}
+      </main>
+
+      <TRResetModal
+        open={showTRModal}
+        onClose={() => setShowTRModal(false)}
+        character={character}
+        totalFavor={totalFavor}
+        onConfirmTR={handleConfirmTR}
+      />
+
+      {toast && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 rounded-xl border px-4 py-2.5 text-xs font-semibold shadow-2xl ${
+            toast.tone === 'error'
+              ? 'border-rose-500/50 bg-rose-950/95 text-rose-200'
+              : 'border-emerald-500/50 bg-emerald-950/95 text-emerald-200'
+          }`}
+        >
+          {toast.msg}
+        </div>
+      )}
+    </div>
+  );
+}
