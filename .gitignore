@@ -1,6 +1,9 @@
 node_modules/
 dist/
 trove-sync/
+manual-sync/
+fred-sync/
+questbonus-sync/
 .DS_Store
 *.local
 *.log
