@@ -79,11 +79,21 @@ function normalizeQuestName(name) {
 
 export function mapReportDifficulty(difficulty, reaperSkullLevel) {
   if (reaperSkullLevel && reaperSkullLevel > 0) return 'elite';
-  const d = String(difficulty || '').toLowerCase();
+  const raw = String(difficulty ?? '').trim();
+  const d = raw.toLowerCase();
   if (d.includes('reaper') || d.includes('elite')) return 'elite';
   if (d.includes('hard')) return 'hard';
   if (d.includes('normal')) return 'normal';
   if (d.includes('casual') || d.includes('solo')) return 'casual';
+  // DH5 IQuestExperienceReport emits numeric difficulty codes as strings:
+  // 0 = Casual/Solo, 1 = Normal, 2 = Hard, 3 = Elite, 4+ = Reaper
+  if (/^\d+$/.test(raw)) {
+    const n = Number(raw);
+    if (n >= 3) return 'elite';
+    if (n === 2) return 'hard';
+    if (n === 1) return 'normal';
+    return 'casual';
+  }
   return 'normal';
 }
 
