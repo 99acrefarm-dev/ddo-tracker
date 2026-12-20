@@ -34,6 +34,13 @@ import {
   pickAndSyncFredFolder,
   syncSavedFredFolder,
 } from './utils/fredFolderSync.js';
+import {
+  supportsQuestBonusDirectoryPicker,
+  loadQuestBonusDirHandle,
+  pickAndSyncQuestBonusFolder,
+  syncSavedQuestBonusFolder,
+  computeFavorUpdates,
+} from './utils/questBonusFolderSync.js';
 
 const STORAGE_KEY = 'ddo_tracker_v2_state';
 
@@ -86,6 +93,8 @@ export default function App() {
   const [manualSyncing, setManualSyncing] = useState(false);
   const [fredDirHandle, setFredDirHandle] = useState(null);
   const [fredSyncing, setFredSyncing] = useState(false);
+  const [questBonusDirHandle, setQuestBonusDirHandle] = useState(null);
+  const [questBonusSyncing, setQuestBonusSyncing] = useState(false);
   const [roadmapDone, setRoadmapDone] = useState(saved?.roadmapDone || {});
 
   useEffect(() => {
@@ -101,6 +110,11 @@ export default function App() {
     if (supportsFredDirectoryPicker()) {
       loadFredDirHandle().then((h) => {
         if (h) setFredDirHandle(h);
+      });
+    }
+    if (supportsQuestBonusDirectoryPicker()) {
+      loadQuestBonusDirHandle().then((h) => {
+        if (h) setQuestBonusDirHandle(h);
       });
     }
   }, []);
@@ -496,6 +510,38 @@ export default function App() {
             onSetFavorGoal={setFavorGoal}
             focusRequest={focusRequest}
             onClearFocusRequest={() => setFocusRequest(null)}
+            questBonusFolderConnected={Boolean(questBonusDirHandle)}
+            questBonusSyncing={questBonusSyncing}
+            onSyncQuestBonus={async () => {
+              if (!supportsQuestBonusDirectoryPicker()) {
+                showToast('Folder sync requires Chrome or Edge.', 'error');
+                return;
+              }
+              setQuestBonusSyncing(true);
+              try {
+                let data;
+                if (questBonusDirHandle) {
+                  data = await syncSavedQuestBonusFolder(questBonusDirHandle);
+                } else {
+                  const res = await pickAndSyncQuestBonusFolder();
+                  setQuestBonusDirHandle(res.handle);
+                  data = res;
+                }
+                const { updates, updatedQuestCount, matchedRuns } = computeFavorUpdates(
+                  data.reports,
+                  VERIFIED_QUESTS,
+                  questProgress
+                );
+                if (updatedQuestCount > 0) {
+                  setQuestProgress((prev) => ({ ...prev, ...updates }));
+                }
+                showToast(`QuestBonus sync: ${matchedRuns} run(s) matched, ${updatedQuestCount} quest(s) upgraded.`);
+              } catch (err) {
+                showToast(err?.message || 'QuestBonus sync cancelled.', 'error');
+              } finally {
+                setQuestBonusSyncing(false);
+              }
+            }}
           />
         )}
 

@@ -14,6 +14,7 @@ import {
   AlertCircle,
   ChevronsDownUp,
   ChevronsUpDown,
+  FolderSync,
 } from 'lucide-react';
 import { FAVOR_MILESTONES } from '../data/appData.js';
 import { PATRON_LIST } from '../data/questsData.js';
@@ -38,6 +39,9 @@ export default function FavorView({
   onSetFavorGoal,
   focusRequest,
   onClearFocusRequest,
+  questBonusFolderConnected = false,
+  questBonusSyncing = false,
+  onSyncQuestBonus,
 }) {
   const [subView, setSubView] = useState('guide'); // 'guide' | 'compendium' | 'patrons'
   const [groupBy, setGroupBy] = useState('phase');
@@ -339,6 +343,17 @@ export default function FavorView({
         </div>
 
         <div className="flex items-center gap-2 text-xs text-slate-400">
+          {onSyncQuestBonus && (
+            <button
+              onClick={onSyncQuestBonus}
+              disabled={questBonusSyncing}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
+              title="Auto-update completed quests from QuestBonus plugin's quest-reports.jsonl"
+            >
+              <FolderSync className="h-3.5 w-3.5" />
+              {questBonusSyncing ? 'Syncing…' : questBonusFolderConnected ? 'Sync QuestBonus' : 'Connect QuestBonus'}
+            </button>
+          )}
           <span className="font-mono">
             Showing <strong className="text-slate-100">{filteredQuests.length}</strong> of {quests.length} quests
           </span>
