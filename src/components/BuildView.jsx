@@ -36,6 +36,7 @@ export default function BuildView({
   fredFolderConnected = false,
   fredSyncing = false,
   onSyncFredFolder,
+  onChangeFredFolder,
   onImportFredParsed,
 }) {
   const [editing, setEditing] = useState(false);
@@ -160,15 +161,27 @@ export default function BuildView({
               Build Library ({PRESET_BUILDS.length})
             </button>
             {onSyncFredFolder && (
-              <button
-                onClick={onSyncFredFolder}
-                disabled={fredSyncing}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/50 bg-violet-500/20 px-3 py-1.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/30 disabled:opacity-50"
-                title="One-click sync newest *.fredbuild from Fred's builds folder"
-              >
-                <FolderSync className="h-3.5 w-3.5" />
-                {fredSyncing ? 'Syncing…' : fredFolderConnected ? 'Sync Fred Folder' : 'Connect Fred Folder'}
-              </button>
+              <div className="inline-flex items-center gap-1">
+                <button
+                  onClick={onSyncFredFolder}
+                  disabled={fredSyncing}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/50 bg-violet-500/20 px-3 py-1.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/30 disabled:opacity-50"
+                  title="One-click sync newest *.fredbuild from Fred's builds folder"
+                >
+                  <FolderSync className="h-3.5 w-3.5" />
+                  {fredSyncing ? 'Syncing…' : fredFolderConnected ? 'Sync Fred Folder' : 'Connect Fred Folder'}
+                </button>
+                {fredFolderConnected && onChangeFredFolder && (
+                  <button
+                    onClick={onChangeFredFolder}
+                    disabled={fredSyncing}
+                    className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs font-medium text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+                    title="Pick a different Fred folder"
+                  >
+                    Change
+                  </button>
+                )}
+              </div>
             )}
             <button
               onClick={() => fredInputRef.current?.click()}

@@ -28,6 +28,7 @@ export default function MonsterManualView({
   folderConnected,
   syncing,
   onSyncFolder,
+  onChangeFolder,
   onImportFiles,
 }) {
   const fileRef = useRef(null);
@@ -138,6 +139,16 @@ export default function MonsterManualView({
             <FolderSync className="h-4 w-4" />
             {syncing ? 'Syncing…' : folderConnected ? 'Sync Snapshots' : 'Connect Snapshots Folder'}
           </button>
+          {folderConnected && onChangeFolder && (
+            <button
+              onClick={onChangeFolder}
+              disabled={syncing}
+              className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-2 text-xs font-medium text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
+              title="Pick a different Monster Manual folder"
+            >
+              Change
+            </button>
+          )}
           <button
             onClick={() => fileRef.current?.click()}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition hover:bg-slate-800"

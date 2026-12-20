@@ -42,6 +42,7 @@ export default function FavorView({
   questBonusFolderConnected = false,
   questBonusSyncing = false,
   onSyncQuestBonus,
+  onChangeQuestBonusFolder,
 }) {
   const [subView, setSubView] = useState('guide'); // 'guide' | 'compendium' | 'patrons'
   const [groupBy, setGroupBy] = useState('phase');
@@ -344,15 +345,27 @@ export default function FavorView({
 
         <div className="flex items-center gap-2 text-xs text-slate-400">
           {onSyncQuestBonus && (
-            <button
-              onClick={onSyncQuestBonus}
-              disabled={questBonusSyncing}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
-              title="Auto-update completed quests from QuestBonus plugin's quest-reports.jsonl"
-            >
-              <FolderSync className="h-3.5 w-3.5" />
-              {questBonusSyncing ? 'Syncing…' : questBonusFolderConnected ? 'Sync QuestBonus' : 'Connect QuestBonus'}
-            </button>
+            <div className="inline-flex items-center gap-1">
+              <button
+                onClick={onSyncQuestBonus}
+                disabled={questBonusSyncing}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
+                title="Auto-update completed quests from QuestBonus plugin's quest-reports.jsonl"
+              >
+                <FolderSync className="h-3.5 w-3.5" />
+                {questBonusSyncing ? 'Syncing…' : questBonusFolderConnected ? 'Sync QuestBonus' : 'Connect QuestBonus'}
+              </button>
+              {questBonusFolderConnected && onChangeQuestBonusFolder && (
+                <button
+                  onClick={onChangeQuestBonusFolder}
+                  disabled={questBonusSyncing}
+                  className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
+                  title="Pick a different QuestBonus folder"
+                >
+                  Change
+                </button>
+              )}
+            </div>
           )}
           <span className="font-mono">
             Showing <strong className="text-slate-100">{filteredQuests.length}</strong> of {quests.length} quests

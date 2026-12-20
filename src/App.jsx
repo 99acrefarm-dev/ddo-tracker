@@ -482,6 +482,29 @@ export default function App() {
                 setFredSyncing(false);
               }
             }}
+            onChangeFredFolder={async () => {
+              if (!supportsFredDirectoryPicker()) return;
+              setFredSyncing(true);
+              try {
+                const res = await pickAndSyncFredFolder();
+                setFredDirHandle(res.handle);
+                const latest = res.latest;
+                setCharacter((prev) => ({ ...prev, ...latest.characterPatch }));
+                setBuild((prev) => ({
+                  ...latest.build,
+                  reaperPoints: prev.reaperPoints || 0,
+                  darkGift: prev.darkGift || 'None',
+                }));
+                if (latest.pastLives?.trackerPatch) {
+                  setPastLives(latest.pastLives.trackerPatch);
+                }
+                showToast(`Switched Fred folder & synced ${latest.fileName}.`);
+              } catch (err) {
+                showToast(err?.message || 'Folder selection cancelled.', 'error');
+              } finally {
+                setFredSyncing(false);
+              }
+            }}
           />
         )}
 
@@ -542,6 +565,27 @@ export default function App() {
                 setQuestBonusSyncing(false);
               }
             }}
+            onChangeQuestBonusFolder={async () => {
+              if (!supportsQuestBonusDirectoryPicker()) return;
+              setQuestBonusSyncing(true);
+              try {
+                const res = await pickAndSyncQuestBonusFolder();
+                setQuestBonusDirHandle(res.handle);
+                const { updates, updatedQuestCount, matchedRuns } = computeFavorUpdates(
+                  res.reports,
+                  VERIFIED_QUESTS,
+                  questProgress
+                );
+                if (updatedQuestCount > 0) {
+                  setQuestProgress((prev) => ({ ...prev, ...updates }));
+                }
+                showToast(`Switched QuestBonus folder: ${matchedRuns} run(s) matched, ${updatedQuestCount} upgraded.`);
+              } catch (err) {
+                showToast(err?.message || 'Folder selection cancelled.', 'error');
+              } finally {
+                setQuestBonusSyncing(false);
+              }
+            }}
           />
         )}
 
@@ -582,6 +626,20 @@ export default function App() {
                 }
               } catch (err) {
                 showToast(err?.message || 'Monster Manual sync cancelled.', 'error');
+              } finally {
+                setManualSyncing(false);
+              }
+            }}
+            onChangeFolder={async () => {
+              if (!supportsMonsterManualDirectoryPicker()) return;
+              setManualSyncing(true);
+              try {
+                const { handle, ...parsed } = await pickAndSyncMonsterManualFolder();
+                setManualDirHandle(handle);
+                setManualData(parsed);
+                showToast(`Switched & synced Monster Manual folder!`);
+              } catch (err) {
+                showToast(err?.message || 'Folder selection cancelled.', 'error');
               } finally {
                 setManualSyncing(false);
               }
