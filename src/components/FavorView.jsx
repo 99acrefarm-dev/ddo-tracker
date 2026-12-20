@@ -273,11 +273,12 @@ export default function FavorView({
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           {FAVOR_MILESTONES.map((m) => {
-            const reached = totalFavor >= m.favor;
-            const remaining = Math.max(0, m.favor - totalFavor);
+            const milestoneFavor = m.target ?? m.favor ?? 0;
+            const reached = totalFavor >= milestoneFavor;
+            const remaining = Math.max(0, milestoneFavor - totalFavor);
             return (
               <div
-                key={m.favor}
+                key={milestoneFavor}
                 className={`rounded-xl border px-3 py-2 transition ${
                   reached
                     ? 'border-emerald-500/40 bg-emerald-500/10'
@@ -286,7 +287,7 @@ export default function FavorView({
               >
                 <div className="flex items-center justify-between">
                   <span className={`font-mono text-sm font-bold ${reached ? 'text-emerald-300' : 'text-amber-300'}`}>
-                    {m.favor.toLocaleString()}
+                    {milestoneFavor.toLocaleString()}
                   </span>
                   {reached ? (
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />

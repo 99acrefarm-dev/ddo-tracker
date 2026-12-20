@@ -5,6 +5,7 @@ import BuildView from './components/BuildView.jsx';
 import FavorView from './components/FavorView.jsx';
 import LevelingView from './components/LevelingView.jsx';
 import GearView from './components/GearView.jsx';
+import MonsterManualView from './components/MonsterManualView.jsx';
 import TRResetModal from './components/TRResetModal.jsx';
 import { VERIFIED_QUESTS } from './data/questsData.js';
 import {
@@ -20,6 +21,19 @@ import {
   pickAndSaveTroveFolder,
   syncSavedTroveFolder,
 } from './utils/troveFolderSync.js';
+import {
+  supportsMonsterManualDirectoryPicker,
+  loadMonsterManualDirHandle,
+  pickAndSyncMonsterManualFolder,
+  syncSavedMonsterManualFolder,
+  parseMonsterManualSnapshots,
+} from './utils/monsterManualFolderSync.js';
+import {
+  supportsFredDirectoryPicker,
+  loadFredDirHandle,
+  pickAndSyncFredFolder,
+  syncSavedFredFolder,
+} from './utils/fredFolderSync.js';
 
 const STORAGE_KEY = 'ddo_tracker_v2_state';
 
@@ -67,6 +81,11 @@ export default function App() {
   const [troveData, setTroveData] = useState(saved?.troveData || null);
   const [troveDirHandle, setTroveDirHandle] = useState(null);
   const [troveSyncing, setTroveSyncing] = useState(false);
+  const [manualData, setManualData] = useState(saved?.manualData || null);
+  const [manualDirHandle, setManualDirHandle] = useState(null);
+  const [manualSyncing, setManualSyncing] = useState(false);
+  const [fredDirHandle, setFredDirHandle] = useState(null);
+  const [fredSyncing, setFredSyncing] = useState(false);
   const [roadmapDone, setRoadmapDone] = useState(saved?.roadmapDone || {});
 
   useEffect(() => {
@@ -74,6 +93,16 @@ export default function App() {
     loadTroveDirHandle().then((h) => {
       if (h) setTroveDirHandle(h);
     });
+    if (supportsMonsterManualDirectoryPicker()) {
+      loadMonsterManualDirHandle().then((h) => {
+        if (h) setManualDirHandle(h);
+      });
+    }
+    if (supportsFredDirectoryPicker()) {
+      loadFredDirHandle().then((h) => {
+        if (h) setFredDirHandle(h);
+      });
+    }
   }, []);
   const [pastLives, setPastLives] = useState(
     saved?.pastLives || { heroic: {}, racial: {}, iconic: {}, epic: 0 }
@@ -109,6 +138,7 @@ export default function App() {
           completedLevels,
           gearSets,
           troveData: slimTrove,
+          manualData,
           roadmapDone,
           pastLives,
           pastLifeHistory,
@@ -117,7 +147,7 @@ export default function App() {
     } catch {
       // Ignore storage quota errors
     }
-  }, [activeTab, character, build, favorGoal, questProgress, completedLevels, gearSets, troveData, roadmapDone, pastLives, pastLifeHistory]);
+  }, [activeTab, character, build, favorGoal, questProgress, completedLevels, gearSets, troveData, manualData, roadmapDone, pastLives, pastLifeHistory]);
 
   const { totalFavor, totalMaxFavor, completedQuests } = useMemo(() => {
     let earned = 0;
@@ -352,6 +382,7 @@ export default function App() {
         onOpenTR={() => setShowTRModal(true)}
         activeGearTier={activeGearTier}
         heroicUniqueCount={heroicUniqueCount}
+        manualUnclaimedCount={manualData?.unclaimedRewards?.length || 0}
       />
 
       <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
@@ -392,6 +423,51 @@ export default function App() {
             totalQuests={VERIFIED_QUESTS.length}
             heroicUniqueCount={heroicUniqueCount}
             activeGearTier={activeGearTier}
+            fredFolderConnected={Boolean(fredDirHandle)}
+            fredSyncing={fredSyncing}
+            onImportFredParsed={(parsed) => {
+              setCharacter((prev) => ({ ...prev, ...parsed.characterPatch }));
+              setBuild((prev) => ({
+                ...parsed.build,
+                reaperPoints: prev.reaperPoints || 0,
+                darkGift: prev.darkGift || 'None',
+              }));
+              if (parsed.pastLives?.trackerPatch) {
+                setPastLives(parsed.pastLives.trackerPatch);
+              }
+              showToast(`Imported ${parsed.characterPatch.name} (Lvl ${parsed.characterPatch.level}) from Fred.`);
+            }}
+            onSyncFredFolder={async () => {
+              if (!supportsFredDirectoryPicker()) {
+                showToast('Folder sync requires Chrome or Edge. Use Import .fredbuild instead.', 'error');
+                return;
+              }
+              setFredSyncing(true);
+              try {
+                let latest;
+                if (fredDirHandle) {
+                  latest = await syncSavedFredFolder(fredDirHandle);
+                } else {
+                  const res = await pickAndSyncFredFolder();
+                  setFredDirHandle(res.handle);
+                  latest = res.latest;
+                }
+                setCharacter((prev) => ({ ...prev, ...latest.characterPatch }));
+                setBuild((prev) => ({
+                  ...latest.build,
+                  reaperPoints: prev.reaperPoints || 0,
+                  darkGift: prev.darkGift || 'None',
+                }));
+                if (latest.pastLives?.trackerPatch) {
+                  setPastLives(latest.pastLives.trackerPatch);
+                }
+                showToast(`Synced ${latest.fileName}: ${latest.characterPatch.name} (Lvl ${latest.characterPatch.level}, ${latest.pastLives.counts.total} PL).`);
+              } catch (err) {
+                showToast(err?.message || 'Fred folder sync cancelled.', 'error');
+              } finally {
+                setFredSyncing(false);
+              }
+            }}
           />
         )}
 
@@ -433,6 +509,42 @@ export default function App() {
             troveSyncing={troveSyncing}
             onSyncTroveFolder={handleSyncTroveFolder}
             onImportTrove={handleImportTrove}
+          />
+        )}
+
+        {activeTab === 'manual' && (
+          <MonsterManualView
+            manualData={manualData}
+            folderConnected={Boolean(manualDirHandle)}
+            syncing={manualSyncing}
+            onSyncFolder={async () => {
+              if (!supportsMonsterManualDirectoryPicker()) {
+                showToast('Folder sync requires Chrome or Edge. Use Import JSON instead.', 'error');
+                return;
+              }
+              setManualSyncing(true);
+              try {
+                if (manualDirHandle) {
+                  const parsed = await syncSavedMonsterManualFolder(manualDirHandle);
+                  setManualData(parsed);
+                  showToast(`Synced ${parsed.accountSnapshots.length + parsed.characterSnapshots.length} Monster Manual snapshot(s).`);
+                } else {
+                  const { handle, ...parsed } = await pickAndSyncMonsterManualFolder();
+                  setManualDirHandle(handle);
+                  setManualData(parsed);
+                  showToast(`Connected & synced Monster Manual folder!`);
+                }
+              } catch (err) {
+                showToast(err?.message || 'Monster Manual sync cancelled.', 'error');
+              } finally {
+                setManualSyncing(false);
+              }
+            }}
+            onImportFiles={async (files) => {
+              const parsed = await parseMonsterManualSnapshots(files);
+              setManualData(parsed);
+              showToast(`Imported ${parsed.accountSnapshots.length + parsed.characterSnapshots.length} Monster Manual snapshot(s).`);
+            }}
           />
         )}
       </main>

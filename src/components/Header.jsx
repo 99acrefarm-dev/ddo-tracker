@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Crown, Download, Upload, RotateCcw, Minus, Plus, Compass, Layers, Shield, UserCheck, LayoutDashboard } from 'lucide-react';
+import { Crown, Download, Upload, RotateCcw, Minus, Plus, Compass, Layers, Shield, UserCheck, LayoutDashboard, BookOpen } from 'lucide-react';
 import { calcDDOPoints } from '../utils/favorMath.js';
 
 export default function Header({
@@ -17,6 +17,7 @@ export default function Header({
   onOpenTR,
   activeGearTier,
   heroicUniqueCount,
+  manualUnclaimedCount = 0,
 }) {
   const fileRef = useRef(null);
   const pct = Math.min(100, Math.round((totalFavor / favorGoal) * 100));
@@ -186,6 +187,15 @@ export default function Header({
             badge={activeGearTier || 'ML 1–3'}
             accent="emerald"
           />
+          <NavPill
+            active={activeTab === 'manual'}
+            onClick={() => setActiveTab('manual')}
+            icon={BookOpen}
+            label="Manual"
+            badge={manualUnclaimedCount > 0 ? `${manualUnclaimedCount} ready` : 'MM'}
+            accent="rose"
+            priority={manualUnclaimedCount > 0}
+          />
         </nav>
       </div>
     </header>
@@ -198,6 +208,7 @@ function NavPill({ active, onClick, icon: Icon, label, badge, accent, priority }
     violet: 'border-violet-500/60 bg-violet-500/15 text-violet-200 shadow-sm shadow-violet-900/30',
     sky: 'border-sky-500/60 bg-sky-500/15 text-sky-200 shadow-sm shadow-sky-900/30',
     emerald: 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200 shadow-sm shadow-emerald-900/30',
+    rose: 'border-rose-500/60 bg-rose-500/15 text-rose-200 shadow-sm shadow-rose-900/30',
   };
 
   return (

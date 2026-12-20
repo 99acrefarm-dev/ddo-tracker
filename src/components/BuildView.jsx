@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   UserCheck,
   Sparkles,
@@ -11,9 +11,13 @@ import {
   Layers,
   Shield,
   Plus,
+  Upload,
+  FolderSync,
 } from 'lucide-react';
 import { DARK_GIFTS, PRESET_BUILDS, SAMPLE_DDOBUILDER_EXPORT } from '../data/appData.js';
 import { parseDDOBuildText } from '../utils/ddoBuilderParser.js';
+import { parseFredBuildJson } from '../utils/fredParser.js';
+import { PastLivesCard, EnhancementTreePlanner } from './FredPanels.jsx';
 import MiniBuilderPanel from './MiniBuilderPanel.jsx';
 
 export default function BuildView({
@@ -29,12 +33,40 @@ export default function BuildView({
   totalQuests,
   heroicUniqueCount,
   activeGearTier,
+  fredFolderConnected = false,
+  fredSyncing = false,
+  onSyncFredFolder,
+  onImportFredParsed,
 }) {
   const [editing, setEditing] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState('');
   const [importError, setImportError] = useState('');
+  const fredInputRef = useRef(null);
+
+  const handleImportFredFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const parsed = parseFredBuildJson(await file.text());
+      if (onImportFredParsed) {
+        onImportFredParsed(parsed);
+      } else {
+        onUpdateCharacter({ ...character, ...parsed.characterPatch });
+        onLoadBuild({
+          ...parsed.build,
+          reaperPoints: build.reaperPoints || 0,
+          darkGift: build.darkGift || 'None',
+        });
+      }
+      setImportError('');
+    } catch (err) {
+      setImportError(err?.message || 'Failed to parse .fredbuild file.');
+      setShowImport(true);
+    }
+  };
 
   const handleImportBuild = () => {
     const parsed = parseDDOBuildText(importText);
@@ -127,6 +159,32 @@ export default function BuildView({
               <BookOpen className="h-3.5 w-3.5 text-amber-400" />
               Build Library ({PRESET_BUILDS.length})
             </button>
+            {onSyncFredFolder && (
+              <button
+                onClick={onSyncFredFolder}
+                disabled={fredSyncing}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/50 bg-violet-500/20 px-3 py-1.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/30 disabled:opacity-50"
+                title="One-click sync newest *.fredbuild from Fred's builds folder"
+              >
+                <FolderSync className="h-3.5 w-3.5" />
+                {fredSyncing ? 'Syncing…' : fredFolderConnected ? 'Sync Fred Folder' : 'Connect Fred Folder'}
+              </button>
+            )}
+            <button
+              onClick={() => fredInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/15 px-3 py-1.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/25"
+              title="Import a *.fredbuild file exported by Dungeon Helper's Fred plugin"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              Import .fredbuild
+            </button>
+            <input
+              ref={fredInputRef}
+              type="file"
+              accept=".fredbuild,.json,application/json"
+              className="hidden"
+              onChange={handleImportFredFile}
+            />
             <button
               onClick={() => setShowImport((v) => !v)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-sky-300 hover:bg-slate-800"
@@ -396,6 +454,18 @@ export default function BuildView({
           </div>
         </section>
       </div>
+      {/* Live Past Lives & Enhancement Tree Planner (populated by Fred sync/import) */}
+      <PastLivesCard pastLives={build.pastLives} />
+      <EnhancementTreePlanner
+        trees={build.enhancementTrees || []}
+        onUpdateTrees={(nextTrees) => {
+          const summary = nextTrees
+            .filter((t) => (t.apSpent || 0) > 0)
+            .map((t) => `${t.name} (${t.apSpent} AP)`)
+            .join(' • ');
+          onUpdateBuild({ ...build, enhancementTrees: nextTrees, enhancements: summary });
+        }}
+      />
       {/* Mini-Builder Knowledge Base (Deities, Feats, Enhancement Trees, Epic Destinies, Spells) */}
       <MiniBuilderPanel build={build} onUpdateBuild={onUpdateBuild} />
     </div>
