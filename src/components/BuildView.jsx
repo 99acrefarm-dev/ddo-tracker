@@ -542,8 +542,6 @@ function BuildField({ label, value, editing, onChange, multiline }) {
           {display}
         </div>
       )}
-      {/* Mini-Builder Knowledge Base (Deities, Feats, Enhancement Trees, Epic Destinies, Spells) */}
-      <MiniBuilderPanel build={build} onUpdateBuild={onUpdateBuild} />
     </div>
   );
 }
