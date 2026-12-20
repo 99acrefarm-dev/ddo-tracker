@@ -44,6 +44,8 @@ export default function FavorView({
   const [search, setSearch] = useState('');
   const [patronFilter, setPatronFilter] = useState('ALL');
   const [packFilter, setPackFilter] = useState('ALL');
+  const [hubFilter, setHubFilter] = useState('ALL');
+  const [tierFilter, setTierFilter] = useState('ALL'); // ALL | heroic_only | has_epic | epic_only
   const [completionFilter, setCompletionFilter] = useState('ALL'); // ALL | incomplete | not_elite | done
   const [groupSizeFilter, setGroupSizeFilter] = useState('ALL'); // ALL | Solo | Party | Raid
   const [nearLevelOnly, setNearLevelOnly] = useState(false);
@@ -81,6 +83,11 @@ export default function FavorView({
     return [...s].sort((a, b) => a.localeCompare(b));
   }, [quests]);
 
+  const hubList = useMemo(() => {
+    const s = new Set(quests.map((q) => q.hub).filter(Boolean));
+    return [...s].sort((a, b) => a.localeCompare(b));
+  }, [quests]);
+
   const patronStats = useMemo(
     () => aggregatePatronStats(quests, progress),
     [quests, progress]
@@ -96,6 +103,10 @@ export default function FavorView({
       }
       if (patronFilter !== 'ALL' && q.patron !== patronFilter) return false;
       if (packFilter !== 'ALL' && q.pack !== packFilter) return false;
+      if (hubFilter !== 'ALL' && q.hub !== hubFilter) return false;
+      if (tierFilter === 'heroic_only' && q.epicLvl !== null) return false;
+      if (tierFilter === 'has_epic' && q.epicLvl === null) return false;
+      if (tierFilter === 'epic_only' && q.heroicLvl !== null) return false;
       if (groupSizeFilter !== 'ALL' && q.groupSize !== groupSizeFilter) return false;
 
       const diff = progress[q.id] || 'none';
@@ -112,7 +123,7 @@ export default function FavorView({
       }
       return true;
     });
-  }, [quests, search, patronFilter, packFilter, groupSizeFilter, completionFilter, nearLevelOnly, progress, characterLevel]);
+  }, [quests, search, patronFilter, packFilter, hubFilter, tierFilter, groupSizeFilter, completionFilter, nearLevelOnly, progress, characterLevel]);
 
   // Sorted quests for Compendium Table
   const sortedCompendium = useMemo(() => {
@@ -234,13 +245,15 @@ export default function FavorView({
     setSearch('');
     setPatronFilter('ALL');
     setPackFilter('ALL');
+    setHubFilter('ALL');
+    setTierFilter('ALL');
     setCompletionFilter('ALL');
     setGroupSizeFilter('ALL');
     setNearLevelOnly(false);
   };
 
   const hasActiveFilters =
-    search || patronFilter !== 'ALL' || packFilter !== 'ALL' || completionFilter !== 'ALL' || groupSizeFilter !== 'ALL' || nearLevelOnly;
+    search || patronFilter !== 'ALL' || packFilter !== 'ALL' || hubFilter !== 'ALL' || tierFilter !== 'ALL' || completionFilter !== 'ALL' || groupSizeFilter !== 'ALL' || nearLevelOnly;
 
   return (
     <div className="space-y-4">
@@ -370,10 +383,32 @@ export default function FavorView({
             onChange={(e) => setPackFilter(e.target.value)}
             className="max-w-[200px] rounded-lg border border-slate-700/80 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-amber-500/60"
           >
-            <option value="ALL">All Packs ({packList.length})</option>
+            <option value="ALL">All Packs / Expansions ({packList.length})</option>
             {packList.map((p) => (
               <option key={p} value={p}>{p}</option>
             ))}
+          </select>
+
+          <select
+            value={hubFilter}
+            onChange={(e) => setHubFilter(e.target.value)}
+            className="max-w-[200px] rounded-lg border border-slate-700/80 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-amber-500/60"
+          >
+            <option value="ALL">All Areas / Hubs ({hubList.length})</option>
+            {hubList.map((h) => (
+              <option key={h} value={h}>{h}</option>
+            ))}
+          </select>
+
+          <select
+            value={tierFilter}
+            onChange={(e) => setTierFilter(e.target.value)}
+            className="rounded-lg border border-slate-700/80 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-amber-500/60"
+          >
+            <option value="ALL">All Tiers</option>
+            <option value="heroic_only">No Epic Available (Heroic Only)</option>
+            <option value="has_epic">Has Epic / Legendary</option>
+            <option value="epic_only">Epic / Legendary Only</option>
           </select>
 
           <select
