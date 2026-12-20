@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Crown, Download, Upload, RotateCcw, Minus, Plus, Compass, Layers, Shield, UserCheck, LayoutDashboard, BookOpen } from 'lucide-react';
+import { Crown, Download, Upload, RotateCcw, Minus, Plus, Compass, Layers, Shield, UserCheck, LayoutDashboard, BookOpen, Award } from 'lucide-react';
 import { calcDDOPoints } from '../utils/favorMath.js';
 
 export default function Header({
@@ -195,6 +195,14 @@ export default function Header({
             badge={manualUnclaimedCount > 0 ? `${manualUnclaimedCount} ready` : 'MM'}
             accent="rose"
             priority={manualUnclaimedCount > 0}
+          />
+          <NavPill
+            active={activeTab === 'pastlives'}
+            onClick={() => setActiveTab('pastlives')}
+            icon={Award}
+            label="Past Lives"
+            badge={`${heroicUniqueCount}/15`}
+            accent="amber"
           />
         </nav>
       </div>

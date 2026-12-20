@@ -149,6 +149,15 @@ export function parseFredBuildJson(rawText) {
     .join(' • ');
 
   const pastLives = parsePastLives(b.PastLives, b.PastLifeCounts);
+  const skillTomes = Array.isArray(b.SkillTomes)
+    ? b.SkillTomes.filter((t) => t?.Name && Number(t.Value) > 0)
+        .map((t) => ({ name: t.Name, value: Number(t.Value) }))
+        .sort((a, b) => a.name.localeCompare(b.name))
+    : [];
+  const specialTomes = {
+    universalAp: Array.isArray(b.Tomes?.UniversalActionPointNames) ? b.Tomes.UniversalActionPointNames : [],
+    destinyAp: Array.isArray(b.Tomes?.DestinyActionPointNames) ? b.Tomes.DestinyActionPointNames : [],
+  };
 
   return {
     exportedUtc: data.ExportedUtc || null,
@@ -169,6 +178,8 @@ export function parseFredBuildJson(rawText) {
       playstyle: `Imported from ${data.Generator || 'Fred'}`,
       stats,
       tomes,
+      skillTomes,
+      specialTomes,
       enhancements: enhancementsSummary,
       enhancementTrees,
       pastLives,

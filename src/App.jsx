@@ -6,6 +6,7 @@ import FavorView from './components/FavorView.jsx';
 import LevelingView from './components/LevelingView.jsx';
 import GearView from './components/GearView.jsx';
 import MonsterManualView from './components/MonsterManualView.jsx';
+import PastLivesView from './components/PastLivesView.jsx';
 import TRResetModal from './components/TRResetModal.jsx';
 import { VERIFIED_QUESTS } from './data/questsData.js';
 import {
@@ -121,6 +122,7 @@ export default function App() {
   const [pastLives, setPastLives] = useState(
     saved?.pastLives || { heroic: {}, racial: {}, iconic: {}, epic: 0 }
   );
+  const [remnantTomes, setRemnantTomes] = useState(saved?.remnantTomes || {});
   const [pastLifeHistory, setPastLifeHistory] = useState(saved?.pastLifeHistory || []);
   const [focusRequest, setFocusRequest] = useState(null);
   const [showTRModal, setShowTRModal] = useState(false);
@@ -155,13 +157,14 @@ export default function App() {
           manualData,
           roadmapDone,
           pastLives,
+          remnantTomes,
           pastLifeHistory,
         })
       );
     } catch {
       // Ignore storage quota errors
     }
-  }, [activeTab, character, build, favorGoal, questProgress, completedLevels, gearSets, troveData, manualData, roadmapDone, pastLives, pastLifeHistory]);
+  }, [activeTab, character, build, favorGoal, questProgress, completedLevels, gearSets, troveData, manualData, roadmapDone, pastLives, remnantTomes, pastLifeHistory]);
 
   const { totalFavor, totalMaxFavor, completedQuests } = useMemo(() => {
     let earned = 0;
@@ -599,6 +602,16 @@ export default function App() {
             troveSyncing={troveSyncing}
             onSyncTroveFolder={handleSyncTroveFolder}
             onImportTrove={handleImportTrove}
+          />
+        )}
+
+        {activeTab === 'pastlives' && (
+          <PastLivesView
+            build={build}
+            pastLives={pastLives}
+            onUpdatePastLife={handleUpdatePastLife}
+            remnantTomes={remnantTomes}
+            onUpdateRemnantTome={(key, val) => setRemnantTomes((prev) => ({ ...prev, [key]: val }))}
           />
         )}
 
