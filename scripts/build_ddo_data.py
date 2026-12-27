@@ -31,7 +31,6 @@ SKIP_NAMES = {
     "the ruins of myth drannor",
     "the darklake",
     "the restless isles",
-    "beneath the city streets",
     "commentary: haunted halls of eveningstar",
     "extended content: the haunted halls of eveningstar",
     "funhouse of doom",
@@ -40,6 +39,7 @@ SKIP_NAMES = {
 # Verified manual overrides for quests named differently or brand-new expansion entries
 # Value: (base_favor, solo_only, is_raid, note)
 MANUAL_FAVOR = {
+    "beneath the city streets": (5, False, False, "Verified in-game (15 Elite favor, Keepers of Lamordia)"),
     # Solo-only Harbor quests (always grant 2 favor, no difficulty multiplier)
     "millers debt": (2, True, False, "Verified Solo-only (DDOWiki)"),
     "arachnophobia": (2, True, False, "Verified Solo-only (DDOWiki)"),

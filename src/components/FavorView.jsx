@@ -269,7 +269,7 @@ export default function FavorView({
             <Award className="h-4 w-4 text-amber-400" />
             <h2 className="text-sm font-semibold text-slate-100">Favor Milestones</h2>
             <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
-              Verified DDO Dataset • 550 quests • 21 patrons
+              Verified DDO Dataset • {quests.length} quests • {PATRON_LIST.length} patrons
             </span>
           </div>
           <div className="flex items-center gap-2 text-xs text-slate-400">
