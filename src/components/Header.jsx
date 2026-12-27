@@ -4,6 +4,7 @@ import { calcDDOPoints } from '../utils/favorMath.js';
 
 export default function Header({
   character,
+  displayLife,
   onLevelChange,
   totalFavor,
   favorGoal,
@@ -45,11 +46,14 @@ export default function Header({
                   {character.name}
                 </h1>
                 <span className="rounded-md border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-300">
-                  Life #{character.life}
+                  Life #{displayLife ?? character.life}
                 </span>
               </div>
               <p className="truncate text-xs text-slate-400">
-                {character.race} • {character.classSplit}
+                {character.race} •{' '}
+                {/^\d+\s+[A-Za-z ]+$/.test(String(character.classSplit || ''))
+                  ? `${Math.min(20, character.level)} ${String(character.classSplit).replace(/^\d+\s+/, '').trim()}`
+                  : character.classSplit}
               </p>
             </div>
 

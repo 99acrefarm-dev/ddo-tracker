@@ -186,6 +186,28 @@ export default function App() {
     [pastLives]
   );
 
+  const displayLife = useMemo(() => {
+    const sumObj = (obj) =>
+      Object.values(obj || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+    const totalPastLives =
+      sumObj(pastLives.heroic) + sumObj(pastLives.racial) + sumObj(pastLives.iconic);
+    return totalPastLives > 0 ? 1 + totalPastLives : character.life;
+  }, [pastLives, character.life]);
+
+  const handleLevelChange = (lvl) => {
+    const nextLvl = Math.max(1, Math.min(36, lvl));
+    setCharacter((prev) => {
+      let nextSplit = prev.classSplit;
+      // Keep pure single-class split text (e.g. "9 Favored Soul") in sync with current level
+      const pureMatch = String(prev.classSplit || '').match(/^\d+\s+([A-Za-z ]+)$/);
+      if (pureMatch) {
+        const classLvl = Math.min(20, nextLvl);
+        nextSplit = `${classLvl} ${pureMatch[1].trim()}`;
+      }
+      return { ...prev, level: nextLvl, classSplit: nextSplit };
+    });
+  };
+
   const activeGearTier = getActiveGearTier(character.level);
   const activeGearSet = useMemo(() => {
     return (
@@ -386,7 +408,8 @@ export default function App() {
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <Header
         character={character}
-        onLevelChange={(lvl) => setCharacter((prev) => ({ ...prev, level: lvl }))}
+        displayLife={displayLife}
+        onLevelChange={handleLevelChange}
         totalFavor={totalFavor}
         favorGoal={favorGoal}
         totalMaxFavor={totalMaxFavor}
@@ -515,7 +538,7 @@ export default function App() {
           <LevelingView
             build={build}
             character={character}
-            onLevelChange={(lvl) => setCharacter((prev) => ({ ...prev, level: lvl }))}
+            onLevelChange={handleLevelChange}
             completedLevels={completedLevels}
             onToggleLevelDone={handleToggleLevelDone}
             pastLives={pastLives}
