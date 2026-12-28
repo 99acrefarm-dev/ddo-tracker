@@ -28,6 +28,10 @@ const GROUP_MODES = [
   { key: 'hub', label: 'Location / Hub' },
 ];
 
+const stripLeadingThe = (name) => String(name || '').replace(/^the\s+/i, '').trim();
+const compareQuestNames = (a, b) =>
+  stripLeadingThe(a).localeCompare(stripLeadingThe(b)) || String(a || '').localeCompare(String(b || ''));
+
 export default function FavorView({
   quests,
   progress,
@@ -137,7 +141,7 @@ export default function FavorView({
       let cmp = 0;
       switch (sortCol) {
         case 'name':
-          cmp = a.name.localeCompare(b.name);
+          cmp = compareQuestNames(a.name, b.name);
           break;
         case 'heroicLvl': {
           const av = a.heroicLvl ?? 999;
@@ -170,7 +174,7 @@ export default function FavorView({
           cmp = a.level - b.level;
       }
       if (cmp !== 0) return cmp * dir;
-      return a.name.localeCompare(b.name);
+      return compareQuestNames(a.name, b.name);
     });
   }, [filteredQuests, sortCol, sortDir, progress]);
 
@@ -188,7 +192,7 @@ export default function FavorView({
       groups.get(key).push(q);
     }
     const entries = [...groups.entries()].map(([key, items]) => {
-      items.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+      items.sort((a, b) => a.level - b.level || compareQuestNames(a.name, b.name));
       const earned = items.reduce((s, q) => s + calcQuestFavor(q, progress[q.id]), 0);
       const max = items.reduce((s, q) => s + q.maxFavor, 0);
       const done = items.filter((q) => (progress[q.id] || 'none') !== 'none').length;

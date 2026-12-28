@@ -40,6 +40,8 @@ SKIP_NAMES = {
 # Value: (base_favor, solo_only, is_raid, note)
 MANUAL_FAVOR = {
     "beneath the city streets": (5, False, False, "Verified in-game (15 Elite favor, Keepers of Lamordia)"),
+    "snowfall and sunlight": (6, False, False, "Verified in-game (18 Elite favor, Keepers of Lamordia)"),
+    "wish": (5, False, False, "Verified in-game (15 Elite favor, Keepers of Lamordia)"),
     # Solo-only Harbor quests (always grant 2 favor, no difficulty multiplier)
     "millers debt": (2, True, False, "Verified Solo-only (DDOWiki)"),
     "arachnophobia": (2, True, False, "Verified Solo-only (DDOWiki)"),
